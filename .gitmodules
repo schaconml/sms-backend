@@ -1,0 +1,12 @@
+[submodule "sms-pedidos"]
+	path = sms-pedidos
+	url = https://github.com/schaconml/sms-pedidos.git
+[submodule "sms-productos"]
+	path = sms-productos
+	url = https://github.com/schaconml/sms-productos.git
+[submodule "sms-reservas"]
+	path = sms-reservas
+	url = https://github.com/schaconml/sms-reservas.git
+[submodule "sms-auth"]
+	path = sms-auth
+	url = https://github.com/schaconml/sms-auth.git
