@@ -17,11 +17,20 @@ set "COMPOSERBIN=composer"
 where composer >nul 2>&1 || set "COMPOSERBIN=C:\xampp\php\composer.bat"
 set "MYSQLBIN=mysql"
 where mysql >nul 2>&1 || set "MYSQLBIN=C:\xampp\mysql\bin\mysql.exe"
+set "PHPBIN=php"
+where php >nul 2>&1 || set "PHPBIN=C:\xampp\php\php.exe"
 
 echo ===============================================
 echo  Restaurante XYZ - configurando backend...
 echo ===============================================
 echo.
+"%PHPBIN%" -r "exit(version_compare(PHP_VERSION, '8.2.0', '<') ? 1 : 0);" >nul 2>&1
+if %errorlevel% neq 0 (
+  echo [AVISO] No se detecta PHP 8.2 o superior.
+  echo         Verifica con: "%PHPBIN%" -v
+  echo         Agrega tu PHP al PATH o ajusta PHPBIN en este script.
+  echo.
+)
 
 git rev-parse --git-dir >nul 2>&1
 if %errorlevel% neq 0 (
@@ -85,6 +94,21 @@ if not exist "%NOMBRE%\.env" (
 )
 pushd "%NOMBRE%"
 call "%COMPOSERBIN%" install --no-interaction
+if %errorlevel% neq 0 (
+  echo   [ERROR] Composer fallo en %NOMBRE%. Causas comunes:
+  echo           - Sin internet o antivirus bloqueando TLS, error SSL o curl 60:
+  echo             agrega una excepcion al antivirus o actualiza tu cacert.pem
+  echo           - PHP menor a 8.2 o extensiones faltantes: verifica "%PHPBIN%" -v
+  echo           - Composer no instalado: instalalo o ajusta COMPOSERBIN arriba
+  popd
+  exit /b 0
+)
+if not exist "vendor\autoload.php" (
+  echo   [ERROR] No se genero vendor\autoload.php en %NOMBRE%.
+  popd
+  exit /b 0
+)
+echo   vendor OK.
 popd
 exit /b 0
 
