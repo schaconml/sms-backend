@@ -1,0 +1,95 @@
+@echo off
+REM Siempre trabaja desde su propia carpeta (vale doble clic o ruta).
+cd /d "%~dp0"
+REM ============================================================
+REM  Restaurante XYZ - configuracion inicial del backend
+REM  Deja listo un equipo nuevo en 4 pasos:
+REM   1) Inicializa los submodulos (sms-auth, sms-reservas,
+REM      sms-productos, sms-pedidos)
+REM   2) Crea cada .env desde su .env.example (sin pisar el tuyo)
+REM   3) Instala vendor/ con Composer (no se sube a Git)
+REM   4) Crea las 4 bases e importa database/schema.sql (MySQL encendido)
+REM  Al terminar, levanta todo con start_backend.bat
+REM ============================================================
+setlocal
+
+set "COMPOSERBIN=composer"
+where composer >nul 2>&1 || set "COMPOSERBIN=C:\xampp\php\composer.bat"
+set "MYSQLBIN=mysql"
+where mysql >nul 2>&1 || set "MYSQLBIN=C:\xampp\mysql\bin\mysql.exe"
+
+echo ===============================================
+echo  Restaurante XYZ - configurando backend...
+echo ===============================================
+echo.
+
+git rev-parse --git-dir >nul 2>&1
+if %errorlevel% neq 0 (
+  echo [AVISO] Esto no parece un clon git: se omite el paso de submodulos.
+  echo         Clona con: git clone --recursive https://github.com/schaconml/sms-backend.git
+  echo.
+) else (
+  echo [1/4] Inicializando submodulos...
+  git submodule update --init --recursive
+  if %errorlevel% neq 0 (
+    echo [ERROR] No se pudieron descargar los submodulos. Revisa tu conexion.
+    pause
+    exit /b 1
+  )
+  echo       Submodulos listos.
+  echo.
+)
+
+call :servicio sms-auth
+call :servicio sms-reservas
+call :servicio sms-productos
+call :servicio sms-pedidos
+
+echo.
+echo [4/4] Bases de datos (MySQL debe estar encendido)...
+"%MYSQLBIN%" -u root -e "SELECT VERSION();" >nul 2>&1
+if %errorlevel% neq 0 goto :sinmysql
+call :basedatos sms-auth
+call :basedatos sms-reservas
+call :basedatos sms-productos
+call :basedatos sms-pedidos
+echo       Bases listas (semillas idempotentes: repetir no duplica).
+goto :finbd
+:sinmysql
+echo [AVISO] MySQL no responde con usuario root sin clave.
+echo         Enciende MySQL en XAMPP e importa a mano cada
+echo         SERVICIO\database\schema.sql desde phpMyAdmin,
+echo         o ajusta usuario/clave en cada .env y ejecuta:
+echo           mysql -u TU_USUARIO -p NOMBRE_BASE -e "SOURCE SERVICIO/database/schema.sql"
+:finbd
+
+echo.
+echo ===============================================
+echo  Listo. Levanta el backend con start_backend.bat
+echo ===============================================
+pause
+exit /b 0
+
+:servicio
+set "NOMBRE=%~1"
+echo [2-3/4] %NOMBRE%: .env + vendor...
+if not exist "%NOMBRE%\composer.json" (
+  echo   [ERROR] Falta %NOMBRE% ^(submodulo vacio^). Ejecuta el paso 1.
+  exit /b 0
+)
+if not exist "%NOMBRE%\.env" (
+  copy "%NOMBRE%\.env.example" "%NOMBRE%\.env" >nul
+  echo   .env creado.
+) else (
+  echo   .env ya existe, se conserva.
+)
+pushd "%NOMBRE%"
+call "%COMPOSERBIN%" install --no-interaction
+popd
+exit /b 0
+
+:basedatos
+echo   - %~1...
+"%MYSQLBIN%" -u root -e "SOURCE %~1/database/schema.sql"
+if %errorlevel% neq 0 echo   [AVISO] Revisa %~1, reintenta ese schema a mano.
+exit /b 0
