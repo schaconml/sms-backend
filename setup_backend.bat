@@ -11,14 +11,58 @@ REM   3) Instala vendor/ con Composer (no se sube a Git)
 REM   4) Crea las 4 bases e importa database/schema.sql (MySQL encendido)
 REM  Al terminar, levanta todo con start_backend.bat
 REM ============================================================
-setlocal
+setlocal EnableDelayedExpansion
 
+REM ---------- Deteccion de rutas (app + XAMPP) ----------
+set "APP_BACKEND=%~dp0"
+if "%APP_BACKEND:~-1%"=="\" set "APP_BACKEND=%APP_BACKEND:~0,-1%"
+echo  APP_BACKEND : %APP_BACKEND%
+
+set "PHPBIN=php"
+where php >nul 2>&1
+if %errorlevel% neq 0 (
+  REM Deriva XAMPP desde ...\htdocs\... si la app esta ahi
+  set "PHPBIN="
+  powershell -NoProfile -Command "$p='%APP_BACKEND%'; $i=$p.ToLower().IndexOf('\htdocs\'); if ($i -gt 0) { $c=Join-Path $p.Substring(0,$i) 'php\php.exe'; if (Test-Path $c) { Write-Output $c } }" > "%TEMP%\xyz_php_path.txt" 2>nul
+  for /f "usebackq delims=" %%P in ("%TEMP%\xyz_php_path.txt") do set "PHPBIN=%%P"
+  if not defined PHPBIN if exist "%~d0\xampp\php\php.exe" set "PHPBIN=%~d0\xampp\php\php.exe"
+  if not defined PHPBIN if exist "C:\xampp\php\php.exe" set "PHPBIN=C:\xampp\php\php.exe"
+  if not defined PHPBIN if exist "D:\xampp\php\php.exe" set "PHPBIN=D:\xampp\php\php.exe"
+  if not defined PHPBIN set "PHPBIN=php"
+)
 set "COMPOSERBIN=composer"
-where composer >nul 2>&1 || set "COMPOSERBIN=C:\xampp\php\composer.bat"
+where composer >nul 2>&1
+if %errorlevel% neq 0 (
+  REM Busca composer.bat junto al php detectado o en la app
+  for %%I in ("%PHPBIN%") do set "PHPDIR_TMP=%%~dpI"
+  if exist "!PHPDIR_TMP!composer.bat" (
+    set "COMPOSERBIN=!PHPDIR_TMP!composer.bat"
+  ) else if exist "%APP_BACKEND%\.tools\composer.bat" (
+    set "COMPOSERBIN=%APP_BACKEND%\.tools\composer.bat"
+  ) else if exist "C:\xampp\php\composer.bat" (
+    set "COMPOSERBIN=C:\xampp\php\composer.bat"
+  ) else (
+    echo [AVISO] Composer no encontrado. Instalando desde cero...
+    call "%APP_BACKEND%\install_composer.bat" /nopause
+    REM Re-detecta tras instalar
+    where composer >nul 2>&1
+    if %errorlevel% equ 0 (
+      set "COMPOSERBIN=composer"
+    ) else if exist "!PHPDIR_TMP!composer.bat" (
+      set "COMPOSERBIN=!PHPDIR_TMP!composer.bat"
+    ) else if exist "%APP_BACKEND%\.tools\composer.bat" (
+      set "COMPOSERBIN=%APP_BACKEND%\.tools\composer.bat"
+    ) else if exist "C:\xampp\php\composer.bat" (
+      set "COMPOSERBIN=C:\xampp\php\composer.bat"
+    ) else (
+      echo [ERROR] No se pudo instalar Composer. Ejecuta install_composer.bat a mano.
+    )
+  )
+)
+echo  PHPBIN     : %PHPBIN%
+echo  COMPOSERBIN: %COMPOSERBIN%
 set "MYSQLBIN=mysql"
 where mysql >nul 2>&1 || set "MYSQLBIN=C:\xampp\mysql\bin\mysql.exe"
-set "PHPBIN=php"
-where php >nul 2>&1 || set "PHPBIN=C:\xampp\php\php.exe"
 
 echo ===============================================
 echo  Restaurante XYZ - configurando backend...
