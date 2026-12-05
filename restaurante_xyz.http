@@ -1,0 +1,343 @@
+# ============================================================
+# Restaurante XYZ — Coleccion de endpoints (formato .http)
+# Para usar con la extension "REST Client" de VS Code.
+#
+# PASOS:
+#  1. Levanta el backend: start_backend.bat en restaurante_ms
+#     (puertos 8001 auth, 8002 reservas, 8003 productos, 8004 pedidos).
+#  2. Ejecuta primero "1) login admin" y "2) login empleado".
+#     Los tokens se capturan solos en @adminToken y @empleadoToken.
+#  3. Para los endpoints con {id}: crea el recurso y pega el id
+#     devuelto en @mesaId, @reservaId, @productoId o @detalleId.
+#  4. La peticion "30) logout" invalida el token: vuelve a
+#     ejecutar el login si la usas.
+# ============================================================
+
+@auth = http://127.0.0.1:8001
+@reservas = http://127.0.0.1:8002
+@productos = http://127.0.0.1:8003
+@pedidos = http://127.0.0.1:8004
+
+# IDs de trabajo (reemplazar con los devueltos al crear)
+@mesaId = 1
+@reservaId = 1
+@productoId = 1
+@detalleId = 1
+
+### 1) AUTH — login administrador (publico, esperado 200)
+# @name loginAdmin
+POST {{auth}}/auth/login
+Content-Type: application/json
+
+{
+  "identificador": "admin",
+  "contrasena": "admin123"
+}
+
+### 2) AUTH — login empleado con correo (publico, esperado 200)
+# @name loginEmpleado
+POST {{auth}}/auth/login
+Content-Type: application/json
+
+{
+  "identificador": "empleado@restaurante.com",
+  "contrasena": "empleado123"
+}
+
+### Tokens capturados automaticamente (ejecuta 1 y 2 primero)
+@adminToken = {{loginAdmin.response.body.data.token}}
+@empleadoToken = {{loginEmpleado.response.body.data.token}}
+
+### 3) AUTH — validar sesion (protegido, esperado 200)
+GET {{auth}}/auth/validate
+Authorization: Bearer {{adminToken}}
+
+### 4) MESAS — listar todo (ambos roles, esperado 200)
+GET {{reservas}}/mesas
+Authorization: Bearer {{adminToken}}
+
+### 5) MESAS — filtrar por estado y capacidad (ambos roles)
+GET {{reservas}}/mesas?estado=disponible&capacidad_min=4
+Authorization: Bearer {{empleadoToken}}
+
+### 6) MESAS — detalle por id (ambos roles)
+GET {{reservas}}/mesas/1
+Authorization: Bearer {{adminToken}}
+
+### 7) MESAS — crear (solo admin, esperado 201)
+POST {{reservas}}/mesas
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "numero": "MESA-HTTP",
+  "capacidad": 4,
+  "estado": "disponible"
+}
+
+### 8) MESAS — crear como empleado (esperado 403)
+POST {{reservas}}/mesas
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "numero": "MESA-X",
+  "capacidad": 2
+}
+
+### 9) MESAS — crear duplicada (esperado 409)
+POST {{reservas}}/mesas
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "numero": "MESA-1",
+  "capacidad": 2
+}
+
+### 10) MESAS — editar (solo admin, esperado 200)
+PUT {{reservas}}/mesas/{{mesaId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "numero": "MESA-HTTP",
+  "capacidad": 6,
+  "estado": "disponible"
+}
+
+### 11) MESAS — cambiar estado (ambos roles, esperado 200)
+PATCH {{reservas}}/mesas/{{mesaId}}/estado
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "estado": "ocupada"
+}
+
+### 12) MESAS — fuera de servicio como empleado (esperado 403)
+PATCH {{reservas}}/mesas/{{mesaId}}/estado
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "estado": "fuera_servicio"
+}
+
+### 13) RESERVAS — listar con filtros (ambos roles)
+GET {{reservas}}/reservas?fecha=2026-12-15&cliente=Test&estado=pendiente&mesa_id=1
+Authorization: Bearer {{adminToken}}
+
+### 14) RESERVAS — detalle con mesa (ambos roles)
+GET {{reservas}}/reservas/{{reservaId}}
+Authorization: Bearer {{adminToken}}
+
+### 15) RESERVAS — crear (ambos roles, esperado 201)
+POST {{reservas}}/reservas
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nombre_cliente": "Laura Perez",
+  "telefono_cliente": "3105551234",
+  "cantidad_personas": 2,
+  "fecha": "2026-12-15",
+  "hora": "19:30",
+  "mesa_id": 1,
+  "observaciones": "Mesa cerca a la ventana"
+}
+
+### 16) RESERVAS — fecha pasada (esperado 400)
+POST {{reservas}}/reservas
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nombre_cliente": "Ayer",
+  "telefono_cliente": "3000000000",
+  "cantidad_personas": 2,
+  "fecha": "2020-05-05",
+  "hora": "12:00",
+  "mesa_id": 1
+}
+
+### 17) RESERVAS — editar (ambos roles, esperado 200)
+PUT {{reservas}}/reservas/{{reservaId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "fecha": "2026-12-16",
+  "hora": "20:00",
+  "mesa_id": 1,
+  "cantidad_personas": 2,
+  "observaciones": "Editada desde coleccion"
+}
+
+### 18) RESERVAS — cambiar estado (ambos roles, esperado 200)
+PATCH {{reservas}}/reservas/{{reservaId}}/estado
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "estado": "confirmada"
+}
+
+### 19) RESERVAS — cancelar (ambos roles, esperado 200)
+PATCH {{reservas}}/reservas/{{reservaId}}/cancelar
+Authorization: Bearer {{adminToken}}
+
+### 20) PRODUCTOS — categorias (ambos roles)
+GET {{productos}}/categorias
+Authorization: Bearer {{empleadoToken}}
+
+### 21) PRODUCTOS — listar con filtros (ambos roles)
+GET {{productos}}/productos?categoria_id=2&disponible=1&buscar=limonada
+Authorization: Bearer {{adminToken}}
+
+### 22) PRODUCTOS — detalle con categoria (ambos roles)
+GET {{productos}}/productos/1
+Authorization: Bearer {{adminToken}}
+
+### 23) PRODUCTOS — crear (solo admin, esperado 201)
+POST {{productos}}/productos
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "nombre": "Jugo de Mango HTTP",
+  "descripcion": "Jugo natural en agua o leche",
+  "precio": 9500,
+  "disponible": true,
+  "categoria_id": 2
+}
+
+### 24) PRODUCTOS — crear como empleado (esperado 403)
+POST {{productos}}/productos
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "nombre": "No permitido",
+  "precio": 1000,
+  "categoria_id": 2
+}
+
+### 25) PRODUCTOS — editar (solo admin, esperado 200)
+PUT {{productos}}/productos/{{productoId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "precio": 10000,
+  "disponible": true
+}
+
+### 26) PRODUCTOS — eliminar (solo admin, esperado 200)
+DELETE {{productos}}/productos/{{productoId}}
+Authorization: Bearer {{adminToken}}
+
+### 27) PEDIDOS — listar con filtros (ambos roles)
+GET {{pedidos}}/pedidos?estado=pendiente&mesa_id=1
+Authorization: Bearer {{adminToken}}
+
+### 28) PEDIDOS — detalle con totales (ambos roles)
+GET {{pedidos}}/pedidos/1
+Authorization: Bearer {{adminToken}}
+
+### 29) PEDIDOS — crear en mesa ocupada (ambos roles, esperado 201)
+# @name crearPedido
+POST {{pedidos}}/pedidos
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "mesa_id": 2,
+  "mesa_estado": "ocupada",
+  "items": [
+    {
+      "producto_id": 1,
+      "nombre_producto": "Hamburguesa Especial",
+      "cantidad": 2,
+      "precio_unitario": 28000
+    }
+  ]
+}
+
+### ID del pedido creado (para 31 a 35)
+@pedidoId = {{crearPedido.response.body.data.id}}
+
+### 30) PEDIDOS — crear en mesa disponible (esperado 409)
+POST {{pedidos}}/pedidos
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "mesa_id": 1,
+  "mesa_estado": "disponible",
+  "items": [
+    {
+      "producto_id": 1,
+      "nombre_producto": "Hamburguesa Especial",
+      "cantidad": 1,
+      "precio_unitario": 28000
+    }
+  ]
+}
+
+### 31) PEDIDOS — agregar detalle, suma si existe (esperado 200)
+POST {{pedidos}}/pedidos/{{pedidoId}}/detalles
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "producto_id": 2,
+  "nombre_producto": "Limonada Natural",
+  "cantidad": 2,
+  "precio_unitario": 8000
+}
+
+### 32) PEDIDOS — editar cantidad (esperado 200)
+PUT {{pedidos}}/pedidos/{{pedidoId}}/detalles/{{detalleId}}
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "cantidad": 3
+}
+
+### 33) PEDIDOS — eliminar detalle (esperado 200, 409 si queda vacio)
+DELETE {{pedidos}}/pedidos/{{pedidoId}}/detalles/{{detalleId}}
+Authorization: Bearer {{empleadoToken}}
+
+### 34) PEDIDOS — cambiar estado (empleado, esperado 200)
+PATCH {{pedidos}}/pedidos/{{pedidoId}}/estado
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "estado": "en_preparacion"
+}
+
+### 35) PEDIDOS — cancelar como empleado (esperado 403)
+PATCH {{pedidos}}/pedidos/{{pedidoId}}/estado
+Authorization: Bearer {{empleadoToken}}
+Content-Type: application/json
+
+{
+  "estado": "cancelado"
+}
+
+### 36) PEDIDOS — cancelar como admin (esperado 200)
+PATCH {{pedidos}}/pedidos/{{pedidoId}}/estado
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "estado": "cancelado"
+}
+
+### 37) AUTH — cerrar sesion (protegido, esperado 200)
+# OJO: invalida el token usado. Vuelve a ejecutar el login despues.
+POST {{auth}}/auth/logout
+Authorization: Bearer {{adminToken}}
